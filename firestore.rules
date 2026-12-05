@@ -1,0 +1,274 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'brokenhearthasnain@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'price', 'isStartingPrice', 'durationMinutes',
+        'description', 'isFeatured', 'isPackage', 'packageVisits', 'sortOrder', 'active', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'category', 'price', 'isStartingPrice', 'durationMinutes',
+        'description', 'inclusions', 'isFeatured', 'isPackage', 'packageVisits',
+        'imageUrl', 'sortOrder', 'active', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+      && data.category in ['Haircuts', 'Beard Services', 'Grooming Services', 'Combined Services', 'Premium Packages']
+      && data.price is number && data.price >= 0 && data.price <= 500000
+      && data.isStartingPrice is bool
+      && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 480
+      && data.description is string && data.description.size() <= 400
+      && data.isFeatured is bool
+      && data.isPackage is bool
+      && data.packageVisits is number && data.packageVisits >= 1 && data.packageVisits <= 10
+      && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+      && data.active is bool
+      && data.updatedAt is timestamp
+      && (!('inclusions' in data) || (data.inclusions is list && data.inclusions.size() <= 10 && (data.inclusions.size() == 0 || data.inclusions[0] is string)))
+      && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500));
+    }
+
+    function isValidBarber(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'role', 'bio', 'photoUrl', 'whatsapp', 'phone', 'available', 'sortOrder', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'role', 'bio', 'photoUrl', 'whatsapp', 'phone', 'available', 'workingDays', 'sortOrder', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+      && data.role is string && data.role.size() >= 2 && data.role.size() <= 80
+      && data.bio is string && data.bio.size() <= 400
+      && data.photoUrl is string && data.photoUrl.size() <= 400000
+      && data.whatsapp is string && data.whatsapp.size() <= 20
+      && data.phone is string && data.phone.size() <= 20
+      && data.available is bool
+      && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100
+      && data.updatedAt is timestamp
+      && (!('workingDays' in data) || (data.workingDays is list && data.workingDays.size() <= 7 && (data.workingDays.size() == 0 || data.workingDays[0] is string)));
+    }
+
+    function isValidHairstyle(data) {
+      return data.keys().hasAll([
+        'id', 'name', 'category', 'description', 'hairType', 'suggestedPrice',
+        'serviceId', 'imageUrl', 'imageAlt', 'isCelebrityInspired', 'sortOrder', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'name', 'category', 'secondaryCategories', 'description', 'hairType',
+        'suggestedPrice', 'serviceId', 'imageUrl', 'imageAlt', 'isCelebrityInspired',
+        'attributionNote', 'sortOrder', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+      && data.category in ['Fade Styles', 'Modern Styles', 'Classic Styles', 'Long Hairstyles', 'Short Hairstyles', 'Celebrity Inspired']
+      && data.description is string && data.description.size() <= 350
+      && data.hairType is string && data.hairType.size() <= 100
+      && data.suggestedPrice is number && data.suggestedPrice >= 0 && data.suggestedPrice <= 500000
+      && data.serviceId is string && data.serviceId.size() <= 128
+      && data.imageUrl is string && data.imageUrl.size() <= 400000
+      && data.imageAlt is string && data.imageAlt.size() <= 200
+      && data.isCelebrityInspired is bool
+      && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 200
+      && data.updatedAt is timestamp
+      && (!('secondaryCategories' in data) || (data.secondaryCategories is list && data.secondaryCategories.size() <= 5 && (data.secondaryCategories.size() == 0 || data.secondaryCategories[0] is string)))
+      && (!('attributionNote' in data) || (data.attributionNote is string && data.attributionNote.size() <= 200));
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'imageUrl', 'caption', 'featured', 'createdAt'])
+      && data.keys().hasOnly(['id', 'title', 'category', 'imageUrl', 'caption', 'featured', 'createdAt'])
+      && isValidId(data.id)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+      && data.category in ['Haircut Transformations', 'Beard Styling', 'Salon Branding', 'Grooming Results', 'Barber Work']
+      && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 450000
+      && data.caption is string && data.caption.size() <= 250
+      && data.featured is bool
+      && data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+        'businessName', 'tagline', 'city', 'addressLabel', 'googleMapsUrl',
+        'jalalName', 'jalalRole', 'jalalWhatsapp', 'jalalPhone',
+        'salonWhatsapp', 'salonPhone', 'openingHours', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'businessName', 'tagline', 'city', 'addressLabel', 'googleMapsUrl',
+        'jalalName', 'jalalRole', 'jalalWhatsapp', 'jalalPhone',
+        'salonWhatsapp', 'salonPhone', 'openingHours', 'instagramUrl', 'facebookUrl', 'tiktokUrl', 'updatedAt'
+      ])
+      && data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100
+      && data.tagline is string && data.tagline.size() <= 120
+      && data.city is string && data.city.size() <= 80
+      && data.addressLabel is string && data.addressLabel.size() <= 200
+      && data.googleMapsUrl is string && data.googleMapsUrl.size() <= 300
+      && data.jalalName is string && data.jalalName.size() <= 80
+      && data.jalalRole is string && data.jalalRole.size() <= 80
+      && data.jalalWhatsapp is string && data.jalalWhatsapp.size() <= 20
+      && data.jalalPhone is string && data.jalalPhone.size() <= 20
+      && data.salonWhatsapp is string && data.salonWhatsapp.size() <= 20
+      && data.salonPhone is string && data.salonPhone.size() <= 20
+      && data.openingHours is list && data.openingHours.size() <= 7 && (data.openingHours.size() == 0 || data.openingHours[0] is map)
+      && data.updatedAt is timestamp
+      && (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300))
+      && (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 300))
+      && (!('tiktokUrl' in data) || (data.tiktokUrl is string && data.tiktokUrl.size() <= 300));
+    }
+
+    function isValidSlot(data) {
+      return data.keys().hasAll(['date', 'time', 'barberId', 'status', 'createdAt'])
+      && data.keys().hasOnly(['date', 'time', 'barberId', 'status', 'createdAt'])
+      && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.time is string && data.time.size() >= 4 && data.time.size() <= 12
+      && isValidId(data.barberId)
+      && data.status == 'booked'
+      && data.createdAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+        'referenceCode', 'customerName', 'customerPhone', 'serviceIds', 'serviceNames',
+        'hairstyleName', 'barberId', 'barberName', 'date', 'time', 'totalPricePkr',
+        'notes', 'status', 'isPackageThreeDay', 'additionalDates', 'slotId', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'referenceCode', 'customerName', 'customerPhone', 'serviceIds', 'serviceNames',
+        'hairstyleName', 'barberId', 'barberName', 'date', 'time', 'totalPricePkr',
+        'notes', 'status', 'isPackageThreeDay', 'additionalDates', 'slotId', 'createdAt', 'updatedAt'
+      ])
+      && data.referenceCode is string && data.referenceCode.size() >= 6 && data.referenceCode.size() <= 24 && data.referenceCode.matches('^[A-Z0-9\\-]+$')
+      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+      && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 20
+      && data.serviceIds is list && data.serviceIds.size() >= 1 && data.serviceIds.size() <= 10 && data.serviceIds[0] is string
+      && data.serviceNames is list && data.serviceNames.size() >= 1 && data.serviceNames.size() <= 10 && data.serviceNames[0] is string
+      && data.hairstyleName is string && data.hairstyleName.size() <= 100
+      && isValidId(data.barberId)
+      && data.barberName is string && data.barberName.size() >= 2 && data.barberName.size() <= 80
+      && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.time is string && data.time.size() >= 4 && data.time.size() <= 12
+      && data.totalPricePkr is number && data.totalPricePkr >= 0 && data.totalPricePkr <= 500000
+      && data.notes is string && data.notes.size() <= 500
+      && data.status in ['Pending', 'Confirmed', 'Completed', 'Cancelled']
+      && data.isPackageThreeDay is bool
+      && data.additionalDates is list && data.additionalDates.size() <= 2 && (data.additionalDates.size() == 0 || data.additionalDates[0] is string)
+      && isValidId(data.slotId)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Public Catalog Collections (Admin-Controlled Writes)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /barbers/{barberId} {
+      allow get: if isValidId(barberId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(barberId) && isValidBarber(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(barberId) && isValidBarber(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(barberId);
+    }
+
+    match /hairstyles/{styleId} {
+      allow get: if isValidId(styleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(styleId) && isValidHairstyle(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(styleId) && isValidHairstyle(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(styleId);
+    }
+
+    match /gallery/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming()) && incoming().id == existing().id && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'business';
+      allow list: if false;
+      allow create, update: if isAdmin() && settingId == 'business' && isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // PII-Free Slot Reservations (Prevents Double-Booking Atomically)
+    match /slots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if true;
+      allow create: if isValidId(slotId) && isValidSlot(incoming()) && incoming().createdAt == request.time;
+      allow update, delete: if isAdmin() && isValidId(slotId);
+    }
+
+    // PII-Isolated Customer Appointments
+    match /appointments/{appointmentId} {
+      allow get: if isAdmin() && isValidId(appointmentId);
+      allow list: if isAdmin();
+      allow create: if isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/slots/$(incoming().slotId));
+      allow update: if isAdmin()
+        && isValidId(appointmentId)
+        && isValidAppointment(incoming())
+        && incoming().referenceCode == existing().referenceCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'notes', 'date', 'time', 'barberId', 'barberName', 'slotId', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    // Admin Role Lookup
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid && isValidId(adminUid);
+      allow list, create, update, delete: if false;
+    }
+
+    // Connection Probe Document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+  }
+}

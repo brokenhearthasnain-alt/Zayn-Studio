@@ -1,0 +1,6 @@
+{
+  "name": "Ali's Hair Saloon",
+  "description": "Luxury Men's Grooming Salon in Karachi – Look Smart • Feel Confident. Precision haircuts, signature hairstyles, grooming packages, and appointment booking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
